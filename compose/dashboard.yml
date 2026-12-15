@@ -1,0 +1,18 @@
+# Dashboard-LXC: FastAPI-App mit SQLite (Volume dashboard_data)
+# Das ist die einzige Nutzer-Oberfläche des Systems.
+name: buch-dashboard
+services:
+  dashboard:
+    build: ../dashboard
+    container_name: buch-dashboard
+    restart: unless-stopped
+    ports:
+      - "${DASHBOARD_PORT:-8795}:8795"
+    env_file:
+      - .env
+    environment:
+      DB_PATH: /data/buchhaltung.db
+    volumes:
+      - dashboard_data:/data
+volumes:
+  dashboard_data:

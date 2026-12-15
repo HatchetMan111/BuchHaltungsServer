@@ -1,0 +1,1 @@
+"""BuchhaltungsAssistant Dashboard-App."""

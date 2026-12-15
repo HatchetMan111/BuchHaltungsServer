@@ -1,0 +1,70 @@
+# Paperless-ngx – schlanke Variante (Instanzen: Web, Postgres, Redis)
+# Tika/Gotenberg (für Office-Dokumente) optional per Profil "full" dazu:
+#   docker compose --profile full up -d
+name: buch-paperless
+services:
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    container_name: paperless-web
+    restart: unless-stopped
+    depends_on:
+      - db
+      - broker
+    ports:
+      - "${PAPERLESS_PORT:-8000}:8000"
+    volumes:
+      - paperless_data:/usr/src/paperless/data
+      - paperless_media:/usr/src/paperless/media
+      - paperless_export:/usr/src/paperless/export
+      - paperless_consume:/usr/src/paperless/consume
+      - paperless_logs:/usr/src/paperless/logs
+    env_file:
+      - .env
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBHOST: db
+      PAPERLESS_URL: "${PAPERLESS_URL:-http://localhost:8000}"
+      PAPERLESS_OCR_LANGUAGE: "${PAPERLESS_OCR_LANGUAGE:-deu+eng}"
+      PAPERLESS_TIME_ZONE: Europe/Berlin
+      PAPERLESS_CONSUMER_POLLING_INTERVAL: "30"
+    # optional (Profil full): PAPERLESS_TIKA_ENABLED=1 setzen
+
+  broker:
+    image: redis:7
+    container_name: paperless-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  db:
+    image: postgres:15
+    container_name: paperless-db
+    restart: unless-stopped
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: "${PAPERLESS_DBNAME:-paperless}"
+      POSTGRES_USER: "${PAPERLESS_DBUSER:-paperless}"
+      POSTGRES_PASSWORD: "${PAPERLESS_DBPASS:-paperless}"
+
+  # --- optional, nur mit --profile full ---
+  gotenberg:
+    image: docker.gotenberg.dev/gotenberg:8
+    container_name: paperless-gotenberg
+    restart: unless-stopped
+    profiles: ["full"]
+
+  tika:
+    image: apache/tika:latest
+    container_name: paperless-tika
+    restart: unless-stopped
+    profiles: ["full"]
+
+volumes:
+  paperless_data:
+  paperless_media:
+  paperless_export:
+  paperless_consume:
+  paperless_logs:
+  redis_data:
+  db_data:

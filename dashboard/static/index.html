@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BuchhaltungsAssistant – Dashboard</title>
+<style>
+  :root{
+    --bg:#0e141b; --panel:#16202b; --panel2:#1b2836; --line:#2a3a4d;
+    --text:#e8f0f8; --muted:#93a7bd; --accent:#4da3ff; --good:#3fb97f;
+    --warn:#e8b34a; --bad:#e8635c; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header.top{position:sticky;top:0;z-index:10;background:rgba(14,20,27,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  header.top h1{font-size:19px;margin:0}
+  header.top .sub{color:var(--muted);font-size:12px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+  .chip{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+  .chip.ok{color:var(--good)} .chip.bad{color:var(--bad)} .chip.warn{color:var(--warn)}
+  main{max-width:1440px;margin:0 auto;padding:18px 20px 40px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .kpi .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .kpi .val{font-size:26px;font-weight:700;margin-top:4px}
+  .kpi .val.bad{color:var(--bad)} .kpi .val.warn{color:var(--warn)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .toolbar .spacer{flex:1}
+  button,.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    padding:8px 14px;border-radius:10px;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}
+  button:hover,.btn:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600}
+  button.good{background:var(--good);border-color:var(--good);color:#04150c;font-weight:600}
+  button.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
+  button:disabled{opacity:.5;cursor:wait}
+  input,select{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 10px;font-size:13px}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:120px;padding-top:8px}
+  .barwrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+  .bar{width:min(54px,80%);background:linear-gradient(180deg,var(--accent),#2b6cb0);border-radius:8px 8px 0 0;min-height:3px}
+  .barlbl{font-size:11px;color:var(--muted)} .barval{font-size:11px;color:var(--text)}
+  .layout{display:grid;grid-template-columns:1fr 360px;gap:14px;align-items:start}
+  @media (max-width:1080px){.layout{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{color:var(--muted);text-align:left;font-weight:600;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:8px;border-bottom:1px solid rgba(42,58,77,.55);vertical-align:top}
+  tr.row{cursor:pointer} tr.row:hover td{background:var(--panel2)}
+  tr.row.selected td{background:#20364d}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+  .badge.bereit{color:var(--accent);border-color:var(--accent)}
+  .badge.freigegeben,.badge.exportiert{color:var(--good);border-color:var(--good)}
+  .badge.unsicher,.badge.neu{color:var(--warn);border-color:var(--warn)}
+  .badge.fehler,.badge.duplikat,.badge.abgelehnt{color:var(--bad);border-color:var(--bad)}
+  .overdue{color:var(--bad);font-weight:600}
+  .muted{color:var(--muted)} .small{font-size:12px}
+  .detail label{display:block;font-size:11px;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.03em}
+  .detail input,.detail select{width:100%}
+  .detail .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .empty{padding:26px;text-align:center;color:var(--muted)}
+  a{color:var(--accent)}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);
+    color:var(--text);padding:10px 18px;border-radius:12px;font-size:13px;display:none;z-index:50;max-width:90vw}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>🧾 BuchhaltungsAssistant</h1>
+    <div class="sub">Paperless · Ollama/OpenRouter · ein Dashboard</div>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card">
+    <div class="toolbar">
+      <button class="primary" id="btnSync">↻ Jetzt synchronisieren</button>
+      <button id="btnManual" title="Buchung ohne Paperless-Dokument von Hand erfassen">✍️ Manuell erfassen</button>
+      <button id="btnImap" title="Ungesene Mails aus dem Belege-Postfach nach Paperless holen">✉ E-Mail-Import</button>
+      <label class="btn" for="fileUpload">📷 Beleg hochladen</label>
+      <input type="file" id="fileUpload" accept="image/*,.pdf" hidden>
+      <label class="btn" for="fileCsv">🛒 Amazon/eBay-CSV</label>
+      <input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
+      <a class="btn" href="/api/export.csv" id="btnExport">⬇ DATEV-CSV Export</a>
+      <a class="btn" href="/api/export-eur.csv" id="btnEur">⬇ EÜR-Jahresliste</a>
+      <label class="small" style="display:flex;gap:6px;align-items:center" title="Kleinunternehmer nach § 19 UStG: keine Umsatzsteuer ausweisen">
+        <input type="checkbox" id="chkKlein" style="width:auto"> §19 Kleinunternehmer
+      </label>
+      <span class="spacer"></span>
+      <input id="filterQ" placeholder="Suchen (Lieferant, ReNr, …)" size="26">
+      <select id="filterStatus">
+        <option value="">Alle Status</option>
+        <option value="unsicher">Zu prüfen</option>
+        <option value="bereit">Bereit</option>
+        <option value="freigegeben">Freigegeben</option>
+        <option value="exportiert">Exportiert</option>
+        <option value="fehler">Fehler</option>
+        <option value="duplikat">Duplikate</option>
+        <option value="abgelehnt">Verworfen</option>
+      </select>
+    </div>
+    <div class="small muted" id="syncInfo" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Ausgaben pro Monat (brutto)</h2>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <div class="layout">
+    <section class="card" style="padding:6px 16px 12px">
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>Datum</th><th>Lieferant / Titel</th><th>Re.-Nr.</th><th>Art</th>
+          <th class="num">Brutto</th><th>MwSt</th><th>Kategorie</th><th>Status</th><th>KI</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      </div>
+      <div class="empty" id="emptyRows" hidden>Keine Buchungen gefunden. „Jetzt synchronisieren“ lädt neue Paperless-Dokumente und klassifiziert sie per KI.</div>
+    </section>
+
+    <aside class="card detail" id="detail" hidden>
+      <h2>Buchung <span class="muted" id="dId"></span></h2>
+      <div class="small" id="dMeta"></div>
+      <label>Titel</label><input id="f_title">
+      <label>Lieferant / Kunde</label><input id="f_vendor">
+      <label>Richtung</label>
+      <select id="f_direction">
+        <option value="ausgabe">Ausgabe (Rechnung erhalten)</option>
+        <option value="einahme">Einnahme (eigene Rechnung gestellt)</option>
+      </select>
+      <div class="row2">
+        <div><label>Belegdatum</label><input id="f_doc_date" type="date"></div>
+        <div><label>Fälligkeit</label><input id="f_due_date" type="date"></div>
+      </div>
+      <label>Rechnungsnummer</label><input id="f_invoice_no">
+      <div class="row2">
+        <div><label>Brutto (€)</label><input id="f_amount_gross" inputmode="decimal"></div>
+        <div><label>Netto (€)</label><input id="f_amount_net" inputmode="decimal"></div>
+      </div>
+      <div class="row2">
+        <div><label>MwSt-Satz (%)</label><input id="f_vat_rate" inputmode="decimal"></div>
+        <div><label>MwSt-Betrag (€)</label><input id="f_vat_amount" inputmode="decimal"></div>
+      </div>
+      <label>Kategorie</label><input id="f_category" list="catList"><datalist id="catList"></datalist>
+      <div class="row2">
+        <div><label>Konto (SKR03)</label><input id="f_konto" placeholder="Vorschlag folgt Kategorie"></div>
+        <div><label>Dokumenttyp</label><select id="f_document_type"></select></div>
+      </div>
+      <label>Notizen (Nacharbeit, Rückfragen, …)</label>
+      <textarea id="f_notes" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 10px;font-size:13px;font-family:inherit"></textarea>
+      <label style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--text);display:flex;gap:8px;align-items:center">
+        <input type="checkbox" id="f_paid" style="width:auto"> Bezahlt / Kunde hat gezahlt
+      </label>
+      <div class="actions">
+        <button class="primary" id="btnSave">Speichern</button>
+        <button class="good" id="btnApprove">Freigeben</button>
+        <button id="btnReopen">Erneut öffnen</button>
+        <button class="danger" id="btnReject">Verwerfen</button>
+      </div>
+      <div class="actions">
+        <button id="btnReextract" title="Dokument erneut per KI auswerten (manuelle Notizen/Konto bleiben erhalten)">🤖 KI erneut auswerten</button>
+      </div>
+      <div class="actions">
+        <a class="btn" id="dPaperless" target="_blank" rel="noopener" hidden>In Paperless öffnen ↗</a>
+      </div>
+      <div class="small muted" id="dError" style="margin-top:10px;color:var(--bad)"></div>
+    </aside>
+  </div>
+
+  <section class="card">
+    <h2>Importierte Bestellungen (Amazon/eBay) – Abgleich mit Buchungen</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Datum</th><th>Shop</th><th>Beschreibung</th><th class="num">Betrag</th><th>Abgleich</th></tr></thead>
+      <tbody id="orderRows"></tbody>
+    </table>
+    </div>
+    <div class="empty" id="emptyOrders" hidden>Noch keine Bestell-CSV importiert.</div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const eur = v => (v==null||v==="") ? "–" : Number(v).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+const num = v => (v==null||v==="") ? "" : String(v).replace(".",",");
+const parseNum = s => { if(s===""||s==null) return null; const n=parseFloat(String(s).replace(/\./g,"").replace(",",".")); return isNaN(n)?null:n; };
+const STATUS = {neu:"Neu",bereit:"Bereit",unsicher:"Zu prüfen",freigegeben:"Freigegeben",exportiert:"Exportiert",abgelehnt:"Verworfen",duplikat:"Duplikat",fehler:"Fehler"};
+let bookings = [], selectedId = null, paperlessBase = "", categories = [], docTypes = [];
+let manualMode = false, currentPaidAt = null;
+const KONTO_SUGGESTION = {"Waren/Material":"3200","Bürobedarf":"3260","Software/Abonnement":"3270","Telekommunikation":"4280","Reisekosten":"5200","Verpflegung":"4660","Kfz":"4620","Miete/Nebenkosten":"4200","Personal":"4120","Versicherung":"4300","Energie":"4240","Beratung/Recht":"4950","Marketing":"4600","Sonstiges":"4900"};
+function recKey(b){ return (b.vendor||"")+"|"+b.amount_gross+"|"+(b.direction||"ausgabe"); }
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.style.display="block"; setTimeout(()=>t.style.display="none",4200); }
+async function api(path, opts={}){
+  const r = await fetch(path, opts);
+  if(!r.ok){ const txt = await r.text(); throw new Error(txt.slice(0,300)); }
+  return r.json();
+}
+function isOverdue(b){
+  const today = new Date().toISOString().slice(0,10);
+  return b.due_date && b.due_date < today && ["bereit","freigegeben"].includes(b.status);
+}
+
+async function loadHealth(){
+  try{
+    const h = await api("/api/health");
+    paperlessBase = (h.paperless && h.paperless.base_url) || "";
+    const pOk = h.paperless && h.paperless.ok;
+    const lOk = h.llm && h.llm.ok;
+    $("chips").innerHTML =
+      `<span class="chip ${pOk?"ok":"bad"}">Paperless ${pOk?"✓":"✗"}</span>`+
+      `<span class="chip ${lOk?(h.llm.model_loaded?"ok":"warn"):"bad"}">KI: ${h.llm.model||"?"} ${lOk?(h.llm.model_loaded?"✓":"(nicht geladen)"):"✗"}</span>`+
+      `<span class="chip ${h.imap_enabled?"ok":""}">E-Mail ${h.imap_enabled?"✓":"aus"}</span>`;
+  }catch(e){ $("chips").innerHTML = `<span class="chip bad">Backend ✗</span>`; }
+}
+
+async function loadSummary(){
+  const s = await api("/api/summary");
+  const c = s.counts||{};
+  const card = (lbl,val,cls="") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div></div>`;
+  const ustCard = s.kleinunternehmer
+    ? card("USt (Monat)", "§19 frei", "")
+    : card("USt-Zahllast (Monat, Vorschau)", eur(s.ust_zahllast_month), s.ust_zahllast_month>0?"warn":"");
+  $("kpis").innerHTML =
+    card("Belege gesamt", s.total)+
+    card("Zu prüfen", (c.unsicher||0)+(c.neu||0), (c.unsicher||c.neu)?"warn":"")+
+    card("Einnahmen Monat", eur(s.einnahmen_month))+
+    card("Ausgaben Monat", eur(s.ausgaben_month))+
+    card("Überschuss Monat", eur(s.ueberschuss_month), s.ueberschuss_month>=0?"":"bad")+
+    ustCard+
+    card("Offene Ausgaben (freigegeben, unbezahlt)", eur(s.open_payables))+
+    card("Überfällig", s.overdue, s.overdue?"bad":"");
+  $("syncInfo").textContent = (s.last_sync_at ? "Letzter Sync: "+s.last_sync_at.replace("T"," ").replace(/\+.*$/,"")+" · " : "Noch kein Sync gelaufen. ") +
+    (s.last_imap_at ? "Letzter E-Mail-Import: "+s.last_imap_at : "");
+  const max = Math.max(1, ...s.monthly.map(m=>m.total||0));
+  $("bars").innerHTML = s.monthly.length ? s.monthly.map(m=>{
+    const h = Math.max(3, Math.round((m.total||0)/max*84));
+    return `<div class="barwrap"><div class="barval">${eur(m.total)}</div><div class="bar" style="height:${h}px"></div><div class="barlbl">${m.month}</div></div>`;
+  }).join("") : `<div class="muted small">Noch keine Daten.</div>`;
+}
+
+async function loadBookings(){
+  const st = $("filterStatus").value, q = $("filterQ").value.trim();
+  const params = new URLSearchParams(); if(st) params.set("status",st); if(q) params.set("q",q);
+  bookings = await api("/api/bookings?"+params.toString());
+  renderRows();
+}
+function renderRows(){
+  $("emptyRows").hidden = bookings.length>0;
+  const recKeys = {};
+  bookings.forEach(b=>{ const k=recKey(b); recKeys[k]=(recKeys[k]||0)+1; });
+  $("rows").innerHTML = bookings.map(b=>`
+    <tr class="row ${b.id===selectedId?"selected":""}" data-id="${b.id}">
+      <td style="white-space:nowrap">${(b.doc_date||"").split("-").reverse().join(".")}</td>
+      <td><strong>${escapeHtml(b.vendor||"—")}</strong><div class="small muted">${escapeHtml(b.title||"")}</div>${recKeys[recKey(b)]>=3?'<div class="small" style="color:var(--accent)">↻ wiederkehrend</div>':''}</td>
+      <td>${escapeHtml(b.invoice_no||"")}</td>
+      <td>${b.direction==="einahme"?'<span class="badge freigegeben">Einnahme</span>':'<span class="badge">Ausgabe</span>'}</td>
+      <td class="num">${eur(b.amount_gross)}${b.paid_at?'<div class="small" style="color:var(--good)">bezahlt ✓</div>':''}</td>
+      <td>${b.vat_rate!=null?Number(b.vat_rate).toLocaleString("de-DE")+" %":"–"}${isOverdue(b)?'<div class="overdue small">überfällig</div>':""}</td>
+      <td>${escapeHtml(b.category||"")}</td>
+      <td><span class="badge ${b.status}">${STATUS[b.status]||b.status}</span></td>
+      <td>${b.confidence!=null?Math.round(b.confidence*100)+" %":"–"}</td>
+    </tr>`).join("");
+  document.querySelectorAll("tr.row").forEach(tr=>tr.addEventListener("click",()=>selectBooking(Number(tr.dataset.id))));
+}
+function escapeHtml(s){ return String(s||"").replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+async function loadOrders(){
+  try{
+    const orders = await api("/api/orders?limit=30");
+    $("emptyOrders").hidden = orders.length>0;
+    $("orderRows").innerHTML = orders.map(o=>`
+      <tr><td style="white-space:nowrap">${(o.order_date||"").split("-").reverse().join(".")}</td>
+      <td>${escapeHtml(o.vendor||o.source||"")}</td><td>${escapeHtml(o.description||o.external_id||"")}</td>
+      <td class="num">${eur(o.amount)}</td>
+      <td>${o.matched_booking_id?'<span class="badge freigegeben">abgeglichen ✓</span>':'<span class="badge unsicher">offen</span>'}</td></tr>`).join("");
+  }catch(e){}
+}
+
+async function loadMeta(){
+  try{
+    const m = await api("/api/categories");
+    categories = m.categories||[]; docTypes = m.doc_types||[];
+    $("catList").innerHTML = categories.map(c=>`<option value="${escapeHtml(c)}">`).join("");
+    $("f_document_type").innerHTML = docTypes.map(d=>`<option value="${d}">${d}</option>`).join("");
+  }catch(e){}
+}
+
+function workflowButtons(manual, hasPaperless){
+  ["btnApprove","btnReopen","btnReject"].forEach(i=>{ $(i).style.display = manual ? "none" : ""; });
+  $("btnReextract").style.display = (manual || !hasPaperless) ? "none" : "";
+  $("btnSave").textContent = manual ? "✓ Buchung anlegen" : "Speichern";
+}
+
+function openManual(){
+  manualMode = true; selectedId = null; currentPaidAt = null;
+  renderRows();
+  $("detail").hidden = false;
+  $("dId").textContent = "(neu)";
+  $("dMeta").innerHTML = "Manuelle Buchung – alle Felder sind frei editierbar.";
+  ["f_title","f_vendor","f_invoice_no","amount_gross","f_amount_net","f_vat_rate","f_vat_amount","f_category","f_konto","f_notes"].forEach(i=>{ const el=$(i); if(el) el.value=""; });
+  $("f_amount_gross").value=""; $("f_amount_net").value="";
+  $("f_doc_date").value = new Date().toISOString().slice(0,10);
+  $("f_due_date").value = "";
+  $("f_direction").value = "ausgabe";
+  $("f_document_type").value = docTypes.includes("rechnung") ? "rechnung" : "";
+  $("f_paid").checked = false;
+  $("dError").textContent = "";
+  $("dPaperless").hidden = true;
+  workflowButtons(true, false);
+}
+
+function selectBooking(id){
+  const b = bookings.find(x=>x.id===id) || null;
+  manualMode = false;
+  selectedId = id;
+  renderRows();
+  if(!b){ $("detail").hidden = true; return; }
+  $("detail").hidden = false;
+  $("dId").textContent = "#"+b.id;
+  $("dMeta").innerHTML = `Status: <span class="badge ${b.status}">${STATUS[b.status]||b.status}</span> · Quelle: ${escapeHtml(b.source||"")} · KI-Sicherheit: ${b.confidence!=null?Math.round(b.confidence*100)+" %":"–"}`;
+  const set=(id2,v)=>{ $(id2).value = v==null?"":v; };
+  set("f_title",b.title); set("f_vendor",b.vendor); set("f_doc_date",b.doc_date); set("f_due_date",b.due_date);
+  set("f_invoice_no",b.invoice_no); set("f_amount_gross",num(b.amount_gross)); set("f_amount_net",num(b.amount_net));
+  set("f_vat_rate",num(b.vat_rate)); set("f_vat_amount",num(b.vat_amount)); set("f_category",b.category);
+  set("f_konto",b.konto); set("f_document_type",b.document_type||"sonstiges");
+  set("f_direction",b.direction||"ausgabe"); set("f_notes",b.notes);
+  $("f_paid").checked = !!b.paid_at;
+  currentPaidAt = b.paid_at || null;
+  workflowButtons(false, !!b.paperless_id);
+  $("dError").textContent = b.error ? "Fehler: "+b.error : (b.duplicate_of ? "Duplikat von Buchung #"+b.duplicate_of : "");
+  const link = $("dPaperless");
+  if(b.paperless_id && paperlessBase){ link.hidden=false; link.href = paperlessBase.replace(/\/$/,"")+"/documents/"+b.paperless_id+"/"; }
+  else link.hidden = true;
+}
+
+function formPayload(){
+  const paidAt = $("f_paid").checked ? (currentPaidAt || new Date().toISOString().slice(0,10)) : null;
+  return {
+    title:$("f_title").value, vendor:$("f_vendor").value, doc_date:$("f_doc_date").value||null,
+    due_date:$("f_due_date").value||null, invoice_no:$("f_invoice_no").value,
+    amount_gross:parseNum($("f_amount_gross").value), amount_net:parseNum($("f_amount_net").value),
+    vat_rate:parseNum($("f_vat_rate").value), vat_amount:parseNum($("f_vat_amount").value),
+    category:$("f_category").value, konto:$("f_konto").value, document_type:$("f_document_type").value,
+    direction:$("f_direction").value, notes:$("f_notes").value, paid_at:paidAt
+  };
+}
+async function saveBooking(){
+  if(manualMode){
+    const created = await api("/api/bookings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(formPayload())});
+    toast(created.status==="duplikat" ? "Angelegt – aber als Duplikat erkannt (siehe Liste)" : "Buchung manuell angelegt ✓");
+    manualMode = false;
+    await loadBookings(); await loadSummary();
+    selectBooking(created.id);
+    return;
+  }
+  if(!selectedId) return;
+  await api("/api/bookings/"+selectedId,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(formPayload())});
+  toast("Gespeichert ✓ – Nacharbeit übernommen");
+  await loadBookings(); await loadSummary(); selectBooking(selectedId);
+}
+async function act(path){
+  if(!selectedId) return;
+  await api("/api/bookings/"+selectedId+path,{method:"POST"});
+  toast("Erledigt ✓");
+  await loadBookings(); await loadSummary(); selectBooking(selectedId);
+}
+async function loadSettings(){
+  try{ const s = await api("/api/settings"); $("chkKlein").checked = !!s.kleinunternehmer; }catch(e){}
+}
+
+async function loadAll(){ await loadMeta(); await loadSettings(); await loadHealth(); await loadSummary(); await loadBookings(); await loadOrders(); }
+
+$("btnSave").addEventListener("click",()=>saveBooking().catch(e=>toast("Fehler: "+e.message)));
+$("btnApprove").addEventListener("click",()=>act("/approve").catch(e=>toast("Fehler: "+e.message)));
+$("btnReject").addEventListener("click",()=>act("/reject").catch(e=>toast("Fehler: "+e.message)));
+$("btnReopen").addEventListener("click",()=>act("/reopen").catch(e=>toast("Fehler: "+e.message)));
+$("filterQ").addEventListener("input",()=>loadBookings());
+$("filterStatus").addEventListener("change",()=>loadBookings());
+$("btnManual").addEventListener("click",()=>{ openManual(); $("f_vendor").focus(); });
+$("btnReextract").addEventListener("click",async()=>{
+  if(!selectedId || manualMode) return;
+  const btn=$("btnReextract"); btn.disabled=true; btn.textContent="KI wertet aus …";
+  try{ await api("/api/bookings/"+selectedId+"/reextract",{method:"POST"}); toast("KI-Auswertung wiederholt ✓ (Notizen/Konto blieben erhalten)"); }
+  catch(e){ toast("Re-Extraktion fehlgeschlagen: "+e.message); }
+  btn.disabled=false; btn.textContent="🤖 KI erneut auswerten";
+  await loadBookings(); await loadSummary(); selectBooking(selectedId);
+});
+$("chkKlein").addEventListener("change",async ev=>{
+  try{
+    await api("/api/settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({kleinunternehmer:ev.target.checked})});
+    toast(ev.target.checked ? "§19 Kleinunternehmer aktiv – USt-Vorschau aus" : "§19 aus – USt-Zahllast wird wieder angezeigt");
+    await loadSummary();
+  }catch(e){ toast("Einstellung fehlgeschlagen: "+e.message); }
+});
+$("f_category").addEventListener("change",()=>{
+  if($("f_konto").value.trim()) return;  // manuelles Konto nie überschreiben
+  const cat=$("f_category").value;
+  if($("f_direction").value==="einahme") $("f_konto").value="3000";
+  else if(KONTO_SUGGESTION[cat]) $("f_konto").value=KONTO_SUGGESTION[cat];
+});
+$("f_direction").addEventListener("change",()=>{
+  if(!$("f_konto").value.trim() && $("f_direction").value==="einahme") $("f_konto").value="3000";
+});
+
+$("btnSync").addEventListener("click",async()=>{
+  const btn=$("btnSync"); btn.disabled=true; btn.textContent="Synchronisiere … (lokales LLM kann dauern)";
+  try{ const s=await api("/api/sync",{method:"POST"}); toast(`Sync fertig: ${s.new??0} neu, ${s.extracted??0} extrahiert, ${s.duplicates??0} Duplikate`); }
+  catch(e){ toast("Sync-Fehler: "+e.message); }
+  btn.disabled=false; btn.textContent="↻ Jetzt synchronisieren"; await loadAll();
+});
+$("btnImap").addEventListener("click",async()=>{
+  const btn=$("btnImap"); btn.disabled=true; btn.textContent="Importiere …";
+  try{ const s=await api("/api/imap/sync",{method:"POST"}); toast(s.imap && s.imap.ok ? `E-Mail-Import: ${s.imap.uploaded} Anhänge zu Paperless` : "E-Mail-Import: "+((s.imap&&s.imap.error)||"unbekannt")); }
+  catch(e){ toast("E-Mail-Fehler: "+e.message); }
+  btn.disabled=false; btn.textContent="✉ E-Mail-Import"; await loadAll();
+});
+$("fileUpload").addEventListener("change",async ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  const fd=new FormData(); fd.append("file",f);
+  try{ await api("/api/upload",{method:"POST",body:fd}); toast("Beleg an Paperless übergeben – jetzt synchronisieren."); }
+  catch(e){ toast("Upload-Fehler: "+e.message); }
+  ev.target.value=""; await loadAll();
+});
+$("fileCsv").addEventListener("change",async ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  const fd=new FormData(); fd.append("file",f);
+  try{ const s=await api("/api/import/orders",{method:"POST",body:fd}); toast(`CSV importiert: ${s.parsed} Zeilen (${s.inserted} neu)`); }
+  catch(e){ toast("CSV-Fehler: "+e.message); }
+  ev.target.value=""; await loadAll();
+});
+
+loadAll().catch(e=>toast("Ladefehler: "+e.message));
+</script>
+</body>
+</html>

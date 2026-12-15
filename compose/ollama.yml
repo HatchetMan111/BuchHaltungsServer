@@ -1,0 +1,21 @@
+# Ollama – lokale KI-Instanz (OpenAI-kompatibler Endpunkt unter /v1)
+# Modelle werden nach dem Start gezogen, z. B.:
+#   docker exec ollama ollama pull qwen3:8b
+#   docker exec ollama ollama pull qwen2.5vl:7b   # optional, für Belegfotos (Vision)
+name: buch-ollama
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: buch-ollama
+    restart: unless-stopped
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"
+      OLLAMA_KEEP_ALIVE: "24h"
+      OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-2}"
+      # OLLAMA_MODELS wird im Container-Volume gespeichert (/root/.ollama/models)
+volumes:
+  ollama_data:
