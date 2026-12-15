@@ -112,6 +112,13 @@ next_id() {
       ID_COUNTER="$(pvesh get /cluster/nextid | tr -d '[:space:]')"
     fi
   fi
+  # Belegte IDs überspringen (nextid liefert die kleinste freie – Lücken
+  # dahinter, z. B. 115=bookorbit, wären sonst Kollisionen).
+  if [[ "$DRY_RUN" != "1" ]]; then
+    while pct status "$ID_COUNTER" >/dev/null 2>&1; do
+      ID_COUNTER=$((ID_COUNTER + 1))
+    done
+  fi
   NEXT_ID_RESULT="$ID_COUNTER"
   ID_COUNTER=$((ID_COUNTER + 1))
 }
@@ -210,6 +217,12 @@ if [[ -z "$ROOT_DIR" || ! -f "$ROOT_DIR/compose/paperless.yml" ]]; then
   if [[ "$DRY_RUN" != "1" ]]; then
     ROOT_DIR="$CLONE_DIR"
     SCRIPT_DIR="$ROOT_DIR/install"
+    # Trampolin: Das per Pipe/CDN geladene Skript kann eine alte Fassung sein
+    # (jsDelivr-@main-Cache!). Immer die frisch geklonte Repo-Fassung ausführen.
+    if [[ -z "${BUCHHALTUNG_REEXEC:-}" ]]; then
+      export BUCHHALTUNG_REEXEC=1
+      exec bash "$ROOT_DIR/install/buchhaltung.sh"
+    fi
   fi
 fi
 

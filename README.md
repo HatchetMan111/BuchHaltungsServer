@@ -45,6 +45,13 @@ bash -c "$(wget -qLO - https://cdn.jsdelivr.net/gh/HatchetMan111/BuchHaltungsSer
 ```
 
 Das Skript klont sich das Repo selbst, erstellt die drei LXCs und verdrahtet alles.
+Es führt danach immer die frisch geklonte Repo-Fassung aus (schützt gegen alte
+CDN-Caches). Fallback ohne CDN-Cache, falls die Zeile
+`Template: local:vztmpl/debian-12-standard_…` nach dem Start fehlt:
+
+```bash
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/BuchHaltungsServer/main/install/buchhaltung.sh)"
+```
 Erst nur ansehen (druckt alle `pct`-Befehle, ändert nichts):
 
 ```bash

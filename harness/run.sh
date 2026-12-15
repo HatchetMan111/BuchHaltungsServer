@@ -70,6 +70,10 @@ grep -q 'pct create "$id" "${TEMPLATE_STORAGE}:vztmpl/${TEMPLATE}"' install/buch
 check "pct create: ostemplate als Positionsargument (nicht Flag)" "$?"
 grep -q "pveam available --section system" install/buchhaltung.sh && grep -q 'tpl##\*/' install/buchhaltung.sh
 check "Template-Auflösung: available==section, Dateiname gekürzt" "$?"
+grep -q "BUCHHALTUNG_REEXEC" install/buchhaltung.sh && grep -q 'exec bash "$ROOT_DIR/install/buchhaltung.sh"' install/buchhaltung.sh
+check "Trampolin: nach Clone wird frische Repo-Fassung ausgeführt" "$?"
+grep -q 'pct status "$ID_COUNTER"' install/buchhaltung.sh
+check "ID-Vergabe überspringt belegte CTs" "$?"
 grep -q "nesting=1" install/buchhaltung.sh
 check "Installer setzt nesting=1 (Docker in LXCs)" "$?"
 
