@@ -66,6 +66,10 @@ grep -q "cdn.jsdelivr.net/gh/HatchetMan111/BuchHaltungsServer@main/install/buchh
 check "Installer: Einzeiler (jsDelivr) im Header" "$?"
 grep -q "resolve_root_dir" install/buchhaltung.sh && grep -q "SCRIPT_DIR=\"\$ROOT_DIR/install\"" install/buchhaltung.sh
 check "Installer: robuste Repo-Auflösung für Pipe-Start" "$?"
+grep -q 'pct create "$id" "${TEMPLATE_STORAGE}:vztmpl/${TEMPLATE}"' install/buchhaltung.sh && ! grep -qE '^[[:space:]]+--ostemplate' install/buchhaltung.sh
+check "pct create: ostemplate als Positionsargument (nicht Flag)" "$?"
+grep -q "pveam available --section system" install/buchhaltung.sh && grep -q 'tpl##\*/' install/buchhaltung.sh
+check "Template-Auflösung: available==section, Dateiname gekürzt" "$?"
 grep -q "nesting=1" install/buchhaltung.sh
 check "Installer setzt nesting=1 (Docker in LXCs)" "$?"
 
@@ -81,6 +85,9 @@ for host in buchhaltung-paperless buchhaltung-ollama buchhaltung-dashboard; do
   printf '%s\n' "$DRY_OUT" | grep -q "$host"
   check "Hostname $host im Trockenlauf" "$?"
 done
+
+printf '%s\n' "$DRY_OUT" | grep -q 'pct create 120 local:vztmpl/debian-12-standard'
+check "Trockenlauf: ostemplate positional mit Storage-Pfad" "$?"
 
 printf '%s\n' "$DRY_OUT" | grep -q "OLLAMA_MODEL=qwen3:8b"
 check "Settings schreiben OLLAMA_MODEL=qwen3:8b" "$?"

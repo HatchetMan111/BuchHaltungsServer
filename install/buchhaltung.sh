@@ -121,14 +121,17 @@ resolve_template() {
     echo "debian-12-standard_12.12-1_amd64.tar.zst"; return
   fi
   local tpl=""
-  tpl="$(pveam list "$TEMPLATE_STORAGE" 2>/dev/null | awk '/debian-12-standard/{print $1}' | tail -n 1 || true)"
+  # Bereits heruntergeladen? `pveam list` liefert die volle VolID
+  # (local:vztmpl/debian-12-standard_…_amd64.tar.zst) → unten auf Dateiname kürzen.
+  tpl="$(pveam list "$TEMPLATE_STORAGE" 2>/dev/null | awk '/debian-12-standard.*amd64\.tar\.zst/{print $1}' | tail -n 1 || true)"
   if [[ -z "$tpl" ]]; then
-    pveam update >/dev/null
-    tpl="$(pveam available "$TEMPLATE_STORAGE" 2>/dev/null | awk '/debian-12-standard/{print $1}' | tail -n 1 || true)"
-    [[ -n "$tpl" ]] || { echo "Kein Debian-12-Template gefunden" >&2; exit 1; }
+    pveam update >/dev/null 2>&1 || true
+    # `pveam available --section system` liefert: <section> <dateiname> …
+    tpl="$(pveam available --section system 2>/dev/null | awk '/debian-12-standard.*amd64\.tar\.zst/{print $2}' | tail -n 1 || true)"
+    [[ -n "$tpl" ]] || { echo "Kein Debian-12-Template gefunden (pveam available leer) – ggf. TEMPLATE=… setzen." >&2; exit 1; }
     pveam download "$TEMPLATE_STORAGE" "$tpl"
   fi
-  echo "$tpl"
+  echo "${tpl##*/}"
 }
 
 create_ct() {
@@ -141,9 +144,10 @@ create_ct() {
     run pct stop "$id" || true
     run pct destroy "$id"
   fi
-  run pct create "$id" \
+  # ostemplate ist POSITIONAL (pct create <vmid> <ostemplate> [OPTIONS]) –
+  # als --ostemplate-Flag quittiert PVE das mit "400 not enough arguments".
+  run pct create "$id" "${TEMPLATE_STORAGE}:vztmpl/${TEMPLATE}" \
     --hostname "$host" \
-    --ostemplate "${TEMPLATE_STORAGE}:vztmpl/${TEMPLATE}" \
     --cores "$cores" --memory "$mem" \
     --rootfs "${STORAGE}:${disk}" \
     --net0 "name=eth0,bridge=${BRIDGE},ip=dhcp" \
@@ -210,6 +214,7 @@ if [[ -z "$ROOT_DIR" || ! -f "$ROOT_DIR/compose/paperless.yml" ]]; then
 fi
 
 TEMPLATE="$(resolve_template)"
+echo "Template: ${TEMPLATE_STORAGE}:vztmpl/${TEMPLATE}"
 
 echo "════════════════════════════════════════════════════════════"
 echo "  BuchhaltungsAssistant – 3-LXC-Installation"
