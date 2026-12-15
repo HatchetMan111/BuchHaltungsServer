@@ -55,7 +55,10 @@
   .badge.fehler,.badge.duplikat,.badge.abgelehnt{color:var(--bad);border-color:var(--bad)}
   .overdue{color:var(--bad);font-weight:600}
   .muted{color:var(--muted)} .small{font-size:12px}
-  .detail label{display:block;font-size:11px;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.03em}
+  .detail label,.conn label{display:block;font-size:11px;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.03em}
+  .conn input,.conn select{width:100%}
+  .conn .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .conn .testres{font-size:12px;margin-left:10px}
   .detail input,.detail select{width:100%}
   .detail .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
@@ -71,10 +74,14 @@
     <h1>🧾 BuchhaltungsAssistant</h1>
     <div class="sub">Paperless · Ollama/OpenRouter · ein Dashboard</div>
   </div>
+  <nav style="display:flex;gap:8px">
+    <button id="navBookings" class="primary">📋 Buchungen</button>
+    <button id="navConnections">🔌 Verbindungen</button>
+  </nav>
   <div class="chips" id="chips"></div>
 </header>
 
-<main>
+<main id="viewBookings">
   <section class="kpis" id="kpis"></section>
 
   <section class="card">
@@ -184,6 +191,75 @@
     </table>
     </div>
     <div class="empty" id="emptyOrders" hidden>Noch keine Bestell-CSV importiert.</div>
+  </section>
+</main>
+<main id="viewConnections" class="conn" hidden>
+  <section class="card">
+    <h2>🔌 Verbindungen – Dienste per UI anbinden</h2>
+    <p class="small muted">Hier Paperless, KI (Ollama lokal oder OpenRouter) und E-Mail-Postfach eintragen,
+    testen und speichern — die Werte landen in der lokalen Datenbank und wirken sofort, ohne Datei-Editieren
+    oder Neustart. Secret-Felder leer lassen = unverändert; mit „✕ löschen" wird der gespeicherte Wert entfernt
+    (dann gilt wieder der .env-Startwert aus der Installation).</p>
+  </section>
+
+  <section class="card">
+    <h2>📄 Paperless-ngx</h2>
+    <label>Paperless URL</label><input id="c_paperless_base_url" placeholder="http://10.120.1.x:8000">
+    <label>API-Token</label>
+    <div style="display:flex;gap:8px"><input id="c_paperless_api_token" type="password" style="flex:1" autocomplete="off">
+    <button class="danger clearSecret" data-target="c_paperless_api_token" title="Gespeicherten Token löschen">✕ löschen</button></div>
+    <div class="small muted" id="hint_paperless_api_token"></div>
+    <div class="actions"><button id="testPaperless">Verbindung testen</button><span class="testres" id="resPaperless"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>🤖 KI-Modell (Ollama lokal oder OpenRouter)</h2>
+    <div class="row2">
+      <div><label>Endpunkt-URL</label><input id="c_llm_base_url" placeholder="http://<ollama-ip>:11434/v1 oder https://openrouter.ai/api/v1"></div>
+      <div><label>Modell-ID</label><input id="c_llm_model" placeholder="qwen3:8b oder anthropic/claude-sonnet-4.5"></div>
+    </div>
+    <label>API-Key (bei Ollama egal, bei OpenRouter nötig)</label>
+    <div style="display:flex;gap:8px"><input id="c_llm_api_key" type="password" style="flex:1" autocomplete="off">
+    <button class="danger clearSecret" data-target="c_llm_api_key" title="Gespeicherten Key löschen">✕ löschen</button></div>
+    <div class="small muted" id="hint_llm_api_key"></div>
+    <div class="row2">
+      <div><label>Timeout (Sekunden)</label><input id="c_llm_timeout_s" inputmode="decimal"></div>
+      <div><label>Vision-Modell (optional, leer = aus)</label><input id="c_llm_vision_model" placeholder="z. B. qwen2.5vl:7b"></div>
+    </div>
+    <div class="actions"><button id="testLlm">Verbindung testen</button><span class="testres" id="resLlm"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>✉ E-Mail-Postfach (IMAP, z. B. belege@…)</h2>
+    <label style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--text);display:flex;gap:8px;align-items:center">
+      <input type="checkbox" id="c_imap_enabled" style="width:auto"> E-Mail-Sammler aktiv
+    </label>
+    <div class="row2">
+      <div><label>IMAP-Host</label><input id="c_imap_host" placeholder="imap.dein-provider.de"></div>
+      <div><label>Port</label><input id="c_imap_port" inputmode="numeric"></div>
+    </div>
+    <div class="row2">
+      <div><label>Benutzer</label><input id="c_imap_user"></div>
+      <div><label>Ordner</label><input id="c_imap_folder" placeholder="INBOX"></div>
+    </div>
+    <label>Passwort</label>
+    <div style="display:flex;gap:8px"><input id="c_imap_password" type="password" style="flex:1" autocomplete="off">
+    <button class="danger clearSecret" data-target="c_imap_password" title="Gespeichertes Passwort löschen">✕ löschen</button></div>
+    <div class="small muted" id="hint_imap_password"></div>
+    <label style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--text);display:flex;gap:8px;align-items:center">
+      <input type="checkbox" id="c_imap_tls" style="width:auto"> TLS/SSL verwenden (Port 993)
+    </label>
+    <div class="actions"><button id="testImap">Verbindung testen</button><span class="testres" id="resImap"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>↻ Synchronisation</h2>
+    <label>Auto-Sync alle X Minuten (0 = nur manuell)</label>
+    <input id="c_sync_interval_minutes" inputmode="numeric" style="max-width:220px">
+    <div class="actions" style="margin-top:18px">
+      <button class="primary" id="btnSaveConnections">💾 Alle Verbindungen speichern</button>
+      <span class="small muted" id="connSavedAt"></span>
+    </div>
   </section>
 </main>
 <div class="toast" id="toast"></div>
@@ -378,7 +454,97 @@ async function loadSettings(){
   try{ const s = await api("/api/settings"); $("chkKlein").checked = !!s.kleinunternehmer; }catch(e){}
 }
 
-async function loadAll(){ await loadMeta(); await loadSettings(); await loadHealth(); await loadSummary(); await loadBookings(); await loadOrders(); }
+function showView(name){
+  const b = (name === "bookings");
+  $("viewBookings").hidden = !b;
+  $("viewConnections").hidden = b;
+  $("navBookings").classList.toggle("primary", b);
+  $("navConnections").classList.toggle("primary", !b);
+  if(!b) loadConnections().catch(e=>toast("Verbindungen laden fehlgeschlagen: "+e.message));
+}
+
+function collectConnections(){
+  const v = {};
+  v.paperless_base_url = $("c_paperless_base_url").value;
+  v.paperless_api_token = $("c_paperless_api_token").value;
+  v.llm_base_url = $("c_llm_base_url").value;
+  v.llm_api_key = $("c_llm_api_key").value;
+  v.llm_model = $("c_llm_model").value;
+  v.llm_timeout_s = $("c_llm_timeout_s").value.trim() === "" ? undefined : parseFloat($("c_llm_timeout_s").value);
+  v.vision_model = $("c_llm_vision_model").value;
+  v.imap_enabled = $("c_imap_enabled").checked;
+  v.imap_host = $("c_imap_host").value;
+  v.imap_port = $("c_imap_port").value.trim() === "" ? undefined : parseInt($("c_imap_port").value, 10);
+  v.imap_user = $("c_imap_user").value;
+  v.imap_password = $("c_imap_password").value;
+  v.imap_folder = $("c_imap_folder").value;
+  v.imap_tls = $("c_imap_tls").checked;
+  v.sync_interval_minutes = $("c_sync_interval_minutes").value.trim() === "" ? undefined : parseInt($("c_sync_interval_minutes").value, 10);
+  Object.keys(v).forEach(k=>{ if(v[k] === undefined) delete v[k]; });
+  return v;
+}
+
+async function loadConnections(){
+  const data = await api("/api/connections");
+  const vals = data.values || {}, secrets = data.secrets || {}, sources = data.sources || {};
+  const set = (id, val)=>{ const el=$(id); if(el) el.value = (val==null?"":val); };
+  set("c_paperless_base_url", vals.paperless_base_url);
+  set("c_llm_base_url", vals.llm_base_url);
+  set("c_llm_model", vals.llm_model);
+  set("c_llm_timeout_s", vals.llm_timeout_s);
+  set("c_llm_vision_model", vals.vision_model);
+  set("c_imap_host", vals.imap_host); set("c_imap_port", vals.imap_port);
+  set("c_imap_user", vals.imap_user); set("c_imap_folder", vals.imap_folder);
+  set("c_sync_interval_minutes", vals.sync_interval_minutes);
+  $("c_imap_enabled").checked = !!vals.imap_enabled;
+  $("c_imap_tls").checked = vals.imap_tls !== false;
+  [["paperless_api_token","c_paperless_api_token"],["llm_api_key","c_llm_api_key"],["imap_password","c_imap_password"]].forEach(([key,id])=>{
+    const input = $(id), sec = secrets[key] || {};
+    input.value = ""; input.type = "password";
+    input.placeholder = sec.set ? (sec.hint + " gespeichert – leer lassen = unverändert") : "nicht gesetzt";
+    const hint = $("hint_"+key);
+    if(hint) hint.textContent = "Quelle: " + (sources[key]==="ui" ? "UI (gespeichert)" : "Installation (.env)") + (sec.set ? " · " + sec.hint : "");
+  });
+}
+
+async function testConnection(target, resId){
+  const res = $(resId);
+  res.textContent = "teste …"; res.style.color = "var(--muted)";
+  try{
+    const r = await api("/api/connections/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:target, overrides:collectConnections()})});
+    let extra = "";
+    if(r.model) extra = " (Modell " + r.model + (r.model_loaded === false ? " – noch nicht geladen" : "") + ")";
+    res.textContent = r.ok ? ("✓ verbunden" + extra) : ("✗ " + (r.error || "fehlgeschlagen"));
+    res.style.color = r.ok ? "var(--good)" : "var(--bad)";
+  }catch(e){
+    res.textContent = "✗ " + e.message; res.style.color = "var(--bad)";
+  }
+}
+
+$("navBookings").addEventListener("click",()=>showView("bookings"));
+$("navConnections").addEventListener("click",()=>showView("connections"));
+$("testPaperless").addEventListener("click",()=>testConnection("paperless","resPaperless"));
+$("testLlm").addEventListener("click",()=>testConnection("llm","resLlm"));
+$("testImap").addEventListener("click",()=>testConnection("imap","resImap"));
+document.querySelectorAll(".clearSecret").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    const input = $(btn.dataset.target);
+    input.value = "__DELETE__"; input.type = "text";
+    input.placeholder = "wird beim Speichern gelöscht";
+  });
+});
+$("btnSaveConnections").addEventListener("click",async()=>{
+  const btn = $("btnSaveConnections"); btn.disabled = true;
+  try{
+    await api("/api/connections",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(collectConnections())});
+    $("connSavedAt").textContent = "gespeichert " + new Date().toLocaleTimeString("de-DE");
+    toast("Verbindungen gespeichert ✓ – gelten sofort, kein Neustart nötig");
+    await loadConnections(); await loadHealth();
+  }catch(e){ toast("Speichern fehlgeschlagen: "+e.message); }
+  btn.disabled = false;
+});
+
+async function loadAll(){ await loadMeta(); await loadSettings(); await loadConnections(); await loadHealth(); await loadSummary(); await loadBookings(); await loadOrders(); }
 
 $("btnSave").addEventListener("click",()=>saveBooking().catch(e=>toast("Fehler: "+e.message)));
 $("btnApprove").addEventListener("click",()=>act("/approve").catch(e=>toast("Fehler: "+e.message)));

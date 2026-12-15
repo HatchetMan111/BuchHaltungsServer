@@ -10,6 +10,11 @@
 #  Start (auf dem Proxmox-Host, als root, aus dem Repo-Verzeichnis):
 #    bash install/buchhaltung.sh
 #
+#  Einzeiler (lädt dieses Skript, klont sich das Repo selbst):
+#    bash -c "$(wget -qLO - https://cdn.jsdelivr.net/gh/HatchetMan111/BuchHaltungsServer@main/install/buchhaltung.sh)"
+#  Trockenlauf:  DRY_RUN=1 bash -c "$(wget -qLO - https://cdn.jsdelivr.net/gh/HatchetMan111/BuchHaltungsServer@main/install/buchhaltung.sh)"
+#  Mit OpenRouter: LLM_PROVIDER=openrouter OPENROUTER_API_KEY=sk-or-... bash -c "$(wget -qLO - https://cdn.jsdelivr.net/gh/HatchetMan111/BuchHaltungsServer@main/install/buchhaltung.sh)"
+#
 #  Trockenlauf (druckt alle pct-Befehle, ändert nichts – für Tests/Harness):
 #    DRY_RUN=1 bash install/buchhaltung.sh
 #
@@ -56,8 +61,22 @@ DASHBOARD_PORT="${DASHBOARD_PORT:-8795}"
 SYNC_INTERVAL_MINUTES="${SYNC_INTERVAL_MINUTES:-15}"
 PAPERLESS_ADMIN_USER="${PAPERLESS_ADMIN_USER:-admin}"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# Repo-Wurzel auflösen – funktioniert auch beim Einzeiler (Skript kommt aus
+# einer Pipe, BASH_SOURCE zeigt dann auf /dev/fd/... statt auf eine Datei;
+# dann greift unten der Clone-Fallback).
+resolve_root_dir() {
+  local src="${BASH_SOURCE[0]:-}" d=""
+  if [[ -n "$src" && -f "$src" ]]; then
+    d="$(cd "$(dirname "$src")" 2>/dev/null && pwd || true)"
+    if [[ -n "$d" && -f "$d/../compose/paperless.yml" ]]; then
+      (cd "$d/.." && pwd); return
+    fi
+  fi
+  echo ""
+}
+ROOT_DIR="$(resolve_root_dir)"
+SCRIPT_DIR=""
+[[ -n "$ROOT_DIR" ]] && SCRIPT_DIR="$ROOT_DIR/install"
 LOG="${LOG:-/var/log/buchhaltungs-install.log}"
 WORK="$(mktemp -d /tmp/buchhaltungs-install.XXXXXX)"
 ### ---- /Variablen ----------------------------------------------------------
@@ -156,7 +175,11 @@ push_file() { run pct push "$1" "$2" "$3"; }
 push_dir_tar() {
   # pct push kann keine Verzeichnisse zuverlaessig rekursiv kopieren → tar
   local tar_file="$WORK/$(basename "$1").tar.gz"
-  tar czf "$tar_file" -C "$ROOT_DIR" "$1"
+  if [[ "$DRY_RUN" == "1" ]]; then
+    printf '+ tar czf %s -C %s %s\n' "$tar_file" "${ROOT_DIR:-<repo>}" "$1"
+  else
+    tar czf "$tar_file" -C "$ROOT_DIR" "$1"
+  fi
   run pct push "$2" "$tar_file" "$3"
 }
 exec_ct() { run pct exec "$1" -- bash "$2"; }
@@ -172,12 +195,18 @@ if [[ "$DRY_RUN" != "1" ]]; then
   exec > >(tee -a "$LOG") 2>&1
 fi
 
-# Repo-Dateien da? Sonst aus dem (zukünftigen) GitHub-Repo klonen.
-if [[ ! -f "$ROOT_DIR/compose/paperless.yml" ]]; then
+# Repo-Dateien da? Sonst aus GitHub klonen (Einzeiler-Fall).
+if [[ -z "$ROOT_DIR" || ! -f "$ROOT_DIR/compose/paperless.yml" ]]; then
   REPO_URL="${REPO_URL:-https://github.com/HatchetMan111/BuchHaltungsServer.git}"
+  if [[ "$DRY_RUN" != "1" ]] && ! command -v git >/dev/null 2>&1; then
+    apt-get update -qq && apt-get install -y -qq git >/dev/null
+  fi
   CLONE_DIR="$(mktemp -d /tmp/buchhaltungs-clone.XXXXXX)/repo"
   run git clone --depth 1 "$REPO_URL" "$CLONE_DIR"
-  [[ "$DRY_RUN" == "1" ]] || ROOT_DIR="$CLONE_DIR"
+  if [[ "$DRY_RUN" != "1" ]]; then
+    ROOT_DIR="$CLONE_DIR"
+    SCRIPT_DIR="$ROOT_DIR/install"
+  fi
 fi
 
 TEMPLATE="$(resolve_template)"
@@ -307,6 +336,7 @@ ACCESS_FILE="$WORK/zugaenge.txt"
   echo "  User: ${PAPERLESS_ADMIN_USER}   Passwort: ${PAPERLESS_ADMIN_PASSWORD}"
   echo "Ollama               : http://${OLLAMA_IP}:${OLLAMA_PORT}   (CT $CTID_OLLAMA, Modell $OLLAMA_MODEL)"
   echo "LLM-Provider         : $LLM_PROVIDER ($LLM_MODEL_VAL)"
+  echo "Verbindungen         : im Dashboard Tab „Verbindungen“ pflegen/testen (Paperless, Ollama/OpenRouter, E-Mail)"
 } > "$ACCESS_FILE"
 cat "$ACCESS_FILE"
 if [[ "$DRY_RUN" != "1" ]]; then

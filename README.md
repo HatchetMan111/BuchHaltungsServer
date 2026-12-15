@@ -38,16 +38,24 @@ Claude/OpenAI-Modellen), erkennt Duplikate (gleicher Datei-Hash oder gleiche
 Lieferant+Rechnungsnr.), sammelt E-Mails und Amazon/eBay-CSVs ein, gleicht Bestellungen
 ab und zeigt alles mit Freigabe-Queue. Kein n8n, kein separates Buchhaltungs-Tool nötig.
 
-## Installation (auf dem Proxmox-Host)
+## Installation (Einzeiler auf dem Proxmox-Host, als root)
 
 ```bash
-# Auf dem Proxmox-Host clonen (oder per rsync aus dem Checkout kopieren):
-ssh root@10.120.1.11
-git clone git@github.com:HatchetMan111/BuchHaltungsServer.git /root/BuchHaltungsServer
-cd /root/BuchHaltungsServer
-DRY_RUN=1 bash install/buchhaltung.sh   # erst Trockenlauf: zeigt alle pct-Befehle
-bash install/buchhaltung.sh             # echte Installation
+bash -c "$(wget -qLO - https://cdn.jsdelivr.net/gh/HatchetMan111/BuchHaltungsServer@main/install/buchhaltung.sh)"
 ```
+
+Das Skript klont sich das Repo selbst, erstellt die drei LXCs und verdrahtet alles.
+Erst nur ansehen (druckt alle `pct`-Befehle, ändert nichts):
+
+```bash
+DRY_RUN=1 bash -c "$(wget -qLO - https://cdn.jsdelivr.net/gh/HatchetMan111/BuchHaltungsServer@main/install/buchhaltung.sh)"
+```
+
+Klassisch aus einem Checkout geht es auch (`git clone` + `bash install/buchhaltung.sh`).
+Danach die Dienste im Dashboard-**Tab „Verbindungen"** per UI verbinden/testen
+(s. u.) — kein `.env`-Editieren nötig. Die Installation verdrahtet Paperless und
+das lokale Ollama bereits fertig vor; im Tab pflegst du z. B. das E-Mail-Postfach
+oder schaltest auf OpenRouter um.
 
 Der Installer erstellt die 3 LXCs (nächste freie IDs, Debian 12, Docker darin,
 `nesting=1`), zieht Zufalls-Passwörter, richtet Paperless-Admin + API-Token ein,
@@ -91,6 +99,25 @@ FORCE=1 bash install/buchhaltung.sh   # vorhandene CT-IDs dieser Hosts ersetzen
 - Freigegebene Buchungen lassen sich per „Erneut öffnen" zurück in den
   Bearbeitungsstatus holen; Exporte sind wiederholbar.
 
+### Dienste per UI verbinden (Tab „Verbindungen")
+
+Kein Datei-Editieren nötig: Im Tab **„🔌 Verbindungen"** trägst du ein und testest:
+
+- **Paperless-ngx:** URL + API-Token (+ „Verbindung testen")
+- **KI:** Ollama-Adresse/Modell **oder** OpenRouter-URL + Key + Modell-ID
+  (Claude/OpenAI), Timeout, optionales Vision-Modell (+ Test-Button, zeigt ob das
+  Modell geladen ist)
+- **E-Mail (IMAP):** Host, Port, Benutzer, Passwort, Ordner, TLS, Aktiv-Schalter
+  (+ Test-Button mit echtem Login)
+- **Auto-Sync-Takt**
+
+„💾 Alle Verbindungen speichern" übernimmt die Werte sofort (Clients werden live
+neu aufgebaut, kein Neustart) und speichert sie in der lokalen SQLite-DB — sie
+überleben Neustarts und überschreiben die Installations-`.env`. Secrets werden in
+der Oberfläche nie im Klartext gezeigt (nur ••••letzte4); leer lassen = unverändert,
+per „✕ löschen" fällt man auf den `.env`-Startwert zurück. Die Secrets liegen
+lokal im Dashboard-Volume — wie die .env-Dateien, nur eben bequem gepflegt.
+
 ### Für Selbständige
 
 - **Einnahmen erkennen:** Eigene Ausgangsrechnungen (vom dir ausgestellte Rechnungen
@@ -110,16 +137,10 @@ FORCE=1 bash install/buchhaltung.sh   # vorhandene CT-IDs dieser Hosts ersetzen
 ### E-Mail-Sammler (belege@…)
 
 Eigenes Postfach anlegen (nicht das private Hauptpostfach!) und Rechnungs-Mails
-(auch Amazon/eBay) dorthin umleiten. Dann in
-`/opt/buchhaltung/stack/.env` auf dem Dashboard-CT ergänzen und Stack neu starten:
-
-```
-IMAP_ENABLED=1
-IMAP_HOST=imap.dein-provider.de
-IMAP_PORT=993
-IMAP_USER=belege@deine-domain.de
-IMAP_PASSWORD=…
-```
+(auch Amazon/eBay) dorthin umleiten. Dann im Dashboard-Tab **„Verbindungen"** die
+E-Mail-Karte ausfüllen (Host, Port 993, Benutzer, Passwort, Ordner INBOX, TLS an,
+Aktiv-Schalter an), „Verbindung testen" — bei Erfolg „💾 Alle Verbindungen
+speichern". Fertig, kein Neustart nötig.
 
 Der Button „✉ E-Mail-Import" kippt Anhänge (PDF/Bild) nach Paperless und markiert
 die Mails als gelesen. Danach normaler Sync.
@@ -146,7 +167,10 @@ die Buchungen ab („offene Bestellung" = Rechnung fehlt noch).
   `qwen2.5vl:7b`; Belege, bei denen Paperless keinen Text findet, werden dann per
   Bild erkannt. Ohne Vision sind Handy-Fotos über Paperless-OCR (Tesseract) meist ok.
 
-## Konfiguration (Dashboard-.env, Auszug)
+## Konfiguration (Dashboard-.env = Startwerte, Auszug)
+
+Die Werte unten schreibt der Installer; danach kannst du sie bequem im UI-Tab
+„Verbindungen" ändern (UI-Werte überschreiben die .env zur Laufzeit).
 
 | Variable | Default | Zweck |
 |---|---|---|
@@ -167,7 +191,7 @@ die Buchungen ab („offene Bestellung" = Rechnung fehlt noch).
 
 ```bash
 bash harness/run.sh
-# 44 pytest-Tests (Fake-Paperless/Fake-LLM, kein Netzwerk) + Installer-Trockenlauf
+# 50 pytest-Tests (Fake-Paperless/Fake-LLM, kein Netzwerk) + Installer-Trockenlauf + Pipe-Simulation
 ```
 
 ## Grenzen (ehrlich)
@@ -179,7 +203,7 @@ bash harness/run.sh
   Kassenbons unsicher — genau dafür gibt es die „Zu prüfen"-Queue und optional Vision.
 - Amazon/eBay läuft bewusst **ohne** Konto-Login/Scraping (fragil, AGB-Grauzone):
   nur heruntergeladene CSVs und an das Belege-Postfach weitergeleitete Rechnungen.
-- **Status:** Installer + App sind gebaut (44 Tests + Harness grün) und das Repo
+- **Status:** Installer + App sind gebaut (50 Tests + Harness grün) und das Repo
   ist auf GitHub: [HatchetMan111/BuchHaltungsServer](https://github.com/HatchetMan111/BuchHaltungsServer).
   Der echte Proxmox-Lauf (3 CTs auf ProxSmartHome anlegen) steht noch aus —
   `DRY_RUN=1` zeigt vorher jeden Befehl.

@@ -142,6 +142,37 @@ def extract_attachments(raw_bytes: bytes) -> list[dict[str, Any]]:
     return out
 
 
+def _imap_connect(cfg: Config):
+    server = (
+        imaplib.IMAP4_SSL(cfg.imap_host, cfg.imap_port)
+        if cfg.imap_tls
+        else imaplib.IMAP4(cfg.imap_host, cfg.imap_port)
+    )
+    server.login(cfg.imap_user, cfg.imap_password)
+    return server
+
+
+def test_imap_connection(cfg: Config) -> dict[str, Any]:
+    """Nur Login testen (Verbindungs-Button in der UI), nichts abholen."""
+    if not cfg.imap_enabled:
+        return {"ok": False, "error": "E-Mail-Sammler ist deaktiviert (IMAP_ENABLED aus) – zum Testen erst einschalten"}
+    if not cfg.imap_host or not cfg.imap_user:
+        return {"ok": False, "error": "IMAP-Host oder Benutzer fehlt"}
+    server = None
+    try:
+        server = _imap_connect(cfg)
+        typ, _data = server.select(cfg.imap_folder or "INBOX")
+        return {"ok": typ == "OK", "folder": cfg.imap_folder or "INBOX", "host": cfg.imap_host}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)}
+    finally:
+        if server is not None:
+            try:
+                server.logout()
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def sync_imap(cfg: Config, paperless: PaperlessClient, limit: int = 50) -> dict[str, Any]:
     """Ungesene Mails aus dem Belege-Postfach nach Paperless kippen (Anhänge)."""
     if not cfg.imap_enabled:
@@ -149,8 +180,7 @@ def sync_imap(cfg: Config, paperless: PaperlessClient, limit: int = 50) -> dict[
     stats: dict[str, Any] = {"ok": True, "mails": 0, "uploaded": 0, "errors": 0}
     server = None
     try:
-        server = imaplib.IMAP4_SSL(cfg.imap_host, cfg.imap_port) if cfg.imap_tls else imaplib.IMAP4(cfg.imap_host, cfg.imap_port)
-        server.login(cfg.imap_user, cfg.imap_password)
+        server = _imap_connect(cfg)
         server.select(cfg.imap_folder)
         _typ, data = server.search(None, "UNSEEN")
         uids = (data[0].split() if data and data[0] else [])[:limit]

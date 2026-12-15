@@ -60,6 +60,12 @@ grep -q "chkKlein" dashboard/static/index.html && grep -q "export-eur" dashboard
 check "Dashboard-UI: §19-Schalter + EÜR-Export" "$?"
 grep -q "reextract" dashboard/app/main.py && grep -q "export-eur" dashboard/app/main.py && grep -q "kleinunternehmer" dashboard/app/main.py
 check "API: Reextraktion, EÜR-Export, §19-Settings" "$?"
+grep -q "/api/connections" dashboard/app/main.py && grep -q "viewConnections" dashboard/static/index.html && grep -q "btnSaveConnections" dashboard/static/index.html
+check "UI-Verbindungen: API + Ansicht + Speichern-Button" "$?"
+grep -q "cdn.jsdelivr.net/gh/HatchetMan111/BuchHaltungsServer@main/install/buchhaltung.sh" install/buchhaltung.sh
+check "Installer: Einzeiler (jsDelivr) im Header" "$?"
+grep -q "resolve_root_dir" install/buchhaltung.sh && grep -q "SCRIPT_DIR=\"\$ROOT_DIR/install\"" install/buchhaltung.sh
+check "Installer: robuste Repo-Auflösung für Pipe-Start" "$?"
 grep -q "nesting=1" install/buchhaltung.sh
 check "Installer setzt nesting=1 (Docker in LXCs)" "$?"
 
@@ -89,6 +95,13 @@ if [[ -n "$CREATE_LINE" && -n "$ENV_LINE" && "$CREATE_LINE" -lt "$ENV_LINE" ]]; 
 else
   fail "Reihenfolge: CTs vor Dashboard-Env (create=$CREATE_LINE env=$ENV_LINE)"
 fi
+
+echo "=== Einzeiler-Simulation (Skript aus Pipe, DRY_RUN) ==="
+PIPE_OUT="$(LOG=/tmp/buchhaltungs-pipe.log DRY_RUN=1 bash < install/buchhaltung.sh 2>&1)"
+PIPE_RC=$?
+check "Pipe-Start (wie Einzeiler) exit 0" "$PIPE_RC"
+printf '%s\n' "$PIPE_OUT" | grep -q "git clone --depth 1 https://github.com/HatchetMan111/BuchHaltungsServer.git"
+check "Pipe-Start klont das Repo als Fallback" "$?"
 
 echo
 echo "════════════════════════════════════════════════════════════"
